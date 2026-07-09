@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure AI Gateway - Accès</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --card-bg: rgba(17, 24, 39, 0.75);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --primary-color: #6366f1;
+            --primary-hover: #4f46e5;
+            --color-block: #ef4444;
+            --color-allow: #10b981;
+            --glow-primary: 0 0 20px rgba(99, 102, 241, 0.35);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(16, 185, 129, 0.08) 0px, transparent 50%);
+        }
+
+        /* Conteneur Login Card */
+        .login-card {
+            width: 100%;
+            max-width: 420px;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 40px;
+            backdrop-filter: blur(16px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            animation: fadeIn 0.4s ease-out;
+            text-align: center;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Logo */
+        .logo-section {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 54px;
+            height: 54px;
+            background: linear-gradient(135deg, var(--primary-color), #8b5cf6);
+            border-radius: 14px;
+            font-weight: 700;
+            font-size: 24px;
+            margin-bottom: 16px;
+            box-shadow: var(--glow-primary);
+        }
+
+        .login-card h1 {
+            font-size: 22px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            letter-spacing: 0.5px;
+        }
+
+        /* Onglets */
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 24px;
+            margin-top: 15px;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            color: var(--text-muted);
+            transition: all 0.3s;
+            border-bottom: 2px solid transparent;
+        }
+
+        .tab.active {
+            color: var(--primary-color);
+            border-bottom-color: var(--primary-color);
+        }
+
+        /* Formulaire */
+        .form-group {
+            margin-bottom: 16px;
+            text-align: left;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 11px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+            color: var(--text-muted);
+        }
+
+        .form-input {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 12px 16px;
+            color: var(--text-main);
+            font-size: 14px;
+            outline: none;
+            transition: all 0.3s;
+        }
+
+        .form-input:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 10px rgba(99, 102, 241, 0.15);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .btn-login {
+            width: 100%;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            padding: 14px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: all 0.3s;
+            box-shadow: var(--glow-primary);
+        }
+
+        .btn-login:hover {
+            background: var(--primary-hover);
+            transform: translateY(-1px);
+        }
+
+        /* Alertes */
+        .error-alert {
+            display: none;
+            background: rgba(239, 68, 68, 0.12);
+            border: 1px solid rgba(239, 68, 68, 0.25);
+            color: #fca5a5;
+            padding: 12px;
+            border-radius: 10px;
+            font-size: 13px;
+            margin-top: 20px;
+            text-align: left;
+            animation: shake 0.3s ease-in-out;
+        }
+
+        .success-alert {
+            display: none;
+            background: rgba(16, 185, 129, 0.12);
+            border: 1px solid rgba(16, 185, 129, 0.25);
+            color: #a7f3d0;
+            padding: 12px;
+            border-radius: 10px;
+            font-size: 13px;
+            margin-top: 20px;
+            text-align: left;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-4px); }
+            75% { transform: translateX(4px); }
+        }
+
+        .footer-text {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 24px;
+            opacity: 0.7;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="login-card">
+        <div class="logo-section">SG</div>
+        <h1>Secure AI Gateway</h1>
+        
+        <div class="tabs">
+            <div class="tab active" id="tabLogin" onclick="switchTab('login')">Se connecter</div>
+            <div class="tab" id="tabRegister" onclick="switchTab('register')">S'inscrire</div>
+        </div>
+
+        <!-- FORMULAIRE DE CONNEXION -->
+        <form id="loginForm" onsubmit="handleLogin(event)">
+            <div class="form-group">
+                <label class="form-label" for="username">Nom d'utilisateur</label>
+                <input type="text" id="username" class="form-input" placeholder="ex: alice_martin" required autocomplete="off">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="password">Mot de passe</label>
+                <input type="password" id="password" class="form-input" placeholder="••••••••" required>
+            </div>
+
+            <button type="submit" class="btn-login">Se connecter</button>
+        </form>
+
+        <!-- FORMULAIRE D'INSCRIPTION -->
+        <form id="registerForm" onsubmit="handleRegister(event)" style="display: none;">
+            <div class="form-group">
+                <label class="form-label" for="regUsername">Choisissez un identifiant</label>
+                <input type="text" id="regUsername" class="form-input" placeholder="ex: jean_dupont" required autocomplete="off">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="regPassword">Mot de passe</label>
+                <input type="password" id="regPassword" class="form-input" placeholder="••••••••" required>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="regConfirmPassword">Confirmer le mot de passe</label>
+                <input type="password" id="regConfirmPassword" class="form-input" placeholder="••••••••" required>
+            </div>
+
+            <button type="submit" class="btn-login" style="background: var(--color-allow); box-shadow: 0 0 15px rgba(16, 185, 129, 0.35);">Créer le compte</button>
+        </form>
+
+        <div class="error-alert" id="errorAlert">
+            Erreur.
+        </div>
+
+        <div class="success-alert" id="successAlert">
+            Succès.
+        </div>
+
+        <div class="footer-text">
+            POC PFE Master SSI - Startup Green Digital IT © 2026
+        </div>
+    </div>
+
+    <script>
+        // Si le jeton est déjà présent, rediriger
+        if (localStorage.getItem('jwtToken')) {
+            redirectByRole(localStorage.getItem('userRole'));
+        }
+
+        function switchTab(mode) {
+            const loginForm = document.getElementById('loginForm');
+            const registerForm = document.getElementById('registerForm');
+            const tabLogin = document.getElementById('tabLogin');
+            const tabRegister = document.getElementById('tabRegister');
+            const errorAlert = document.getElementById('errorAlert');
+            const successAlert = document.getElementById('successAlert');
+
+            errorAlert.style.display = 'none';
+            successAlert.style.display = 'none';
+
+            if (mode === 'login') {
+                loginForm.style.display = 'block';
+                registerForm.style.display = 'none';
+                tabLogin.classList.add('active');
+                tabRegister.classList.remove('active');
+            } else {
+                loginForm.style.display = 'none';
+                registerForm.style.display = 'block';
+                tabLogin.classList.remove('active');
+                tabRegister.classList.add('active');
+            }
+        }
+
+        async function handleLogin(event) {
+            event.preventDefault();
+            const usernameInput = document.getElementById('username').value.trim();
+            const passwordInput = document.getElementById('password').value;
+            const errorAlert = document.getElementById('errorAlert');
+            const successAlert = document.getElementById('successAlert');
+
+            errorAlert.style.display = 'none';
+            successAlert.style.display = 'none';
+
+            try {
+                const response = await fetch('/token', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: new URLSearchParams({
+                        'username': usernameInput,
+                        'password': passwordInput
+                    })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    
+                    localStorage.setItem('jwtToken', data.access_token);
+                    localStorage.setItem('username', usernameInput);
+
+                    const payloadBase64 = data.access_token.split('.')[1];
+                    const payload = JSON.parse(atob(payloadBase64));
+                    const role = payload.role || 'employee';
+
+                    localStorage.setItem('userRole', role);
+                    redirectByRole(role);
+                } else {
+                    const errData = await response.json();
+                    showError(errData.detail || "Identifiants incorrects.");
+                }
+            } catch (err) {
+                showError("Erreur de connexion avec le serveur de la Gateway.");
+            }
+        }
+
+        async function handleRegister(event) {
+            event.preventDefault();
+            const usernameInput = document.getElementById('regUsername').value.trim();
+            const passwordInput = document.getElementById('regPassword').value;
+            const confirmPasswordInput = document.getElementById('regConfirmPassword').value;
+            
+            const errorAlert = document.getElementById('errorAlert');
+            const successAlert = document.getElementById('successAlert');
+
+            errorAlert.style.display = 'none';
+            successAlert.style.display = 'none';
+
+            if (passwordInput !== confirmPasswordInput) {
+                showError("Les mots de passe ne correspondent pas.");
+                return;
+            }
+
+            try {
+                const response = await fetch('/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: new URLSearchParams({
+                        'username': usernameInput,
+                        'password': passwordInput
+                    })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    
+                    // Vider les champs d'inscription
+                    document.getElementById('regUsername').value = '';
+                    document.getElementById('regPassword').value = '';
+                    document.getElementById('regConfirmPassword').value = '';
+
+                    // Afficher succès
+                    successAlert.textContent = data.message;
+                    successAlert.style.display = 'block';
+
+                    // Repasser sur l'onglet de login après 3 secondes
+                    setTimeout(() => {
+                        switchTab('login');
+                        document.getElementById('username').value = usernameInput;
+                    }, 3500);
+
+                } else {
+                    const errData = await response.json();
+                    showError(errData.detail || "Échec de la création du compte.");
+                }
+            } catch (err) {
+                showError("Erreur lors de la création du compte.");
+            }
+        }
+
+        function showError(message) {
+            const errorAlert = document.getElementById('errorAlert');
+            errorAlert.textContent = message;
+            errorAlert.style.display = 'block';
+        }
+
+        function redirectByRole(role) {
+            if (role === 'admin') {
+                window.location.href = '/soc';
+            } else {
+                window.location.href = '/chat';
+            }
+        }
+    </script>
+</body>
+</html>

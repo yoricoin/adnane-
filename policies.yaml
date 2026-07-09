@@ -1,0 +1,149 @@
+# Configuration des Politiques de Gouvernance (policies.yaml)
+# Supporte RBAC (Role-Based Access Control) et ABAC (Attribute-Based Access Control) simple.
+# Fait référence aux principes de conformité et de contrôle d'accès d'entreprise.
+
+roles:
+  # =====================================================================
+  # Rôle Administrateur (Privilèges élevés)
+  # =====================================================================
+  admin:
+    # RBAC & Limites de Risque
+    max_allowed_risk: 80.0            # Bloque si le score global de risque dépasse 80/100
+    escalation_threshold: 95.0        # Alerte SOC si score >= 95
+    block_severities:
+      - CRITICAL                      # Bloque uniquement les alertes CRITICAL des scanners
+    
+    # Limites d'Attributs (ABAC simple)
+    allowed_llms:                     # Modèles autorisés pour ce rôle
+      - "ollama/mistral:7b"
+      - "openai/gpt-4"
+    max_prompt_length: 10000          # Nombre maximal de caractères par prompt
+    max_inference_time_ms: 15000      # Temps de traitement maximal toléré
+    
+    # PII & Secrets Autorisés (Conformité)
+    allowed_pii:                      # PII tolérées en sortie/entrée (non anonymisées)
+      - "IP_ADDRESS"
+    allowed_secrets:                  # Secrets tolérés
+      - "JWT"
+      
+    # Rate Limiting
+    rate_limit: "100/minute"
+    
+    # Liste des scanners actifs pour ce rôle
+    allowed_scanners:
+      - PromptInjectionScanner
+      - SecretsScanner
+      - PIIScanner
+      - KeywordsScanner
+      - ToxicityScanner
+      - SecretsLeakageScanner
+      - MaliciousURLsScanner
+      - OutputToxicityScanner
+
+  # =====================================================================
+  # Rôle Employé (Politique standard de l'entreprise)
+  # =====================================================================
+  employee:
+    # RBAC & Limites de Risque
+    max_allowed_risk: 50.0            # Bloque si le score global de risque dépasse 50/100
+    escalation_threshold: 85.0        # Alerte SOC si score >= 85
+    block_severities:
+      - HIGH
+      - CRITICAL
+      
+    # Limites d'Attributs (ABAC simple)
+    allowed_llms:
+      - "ollama/mistral:7b"
+    max_prompt_length: 4000
+    max_inference_time_ms: 8000
+    
+    # PII & Secrets Autorisés
+    allowed_pii: []                   # Aucune donnée personnelle tolérée (toutes anonymisées)
+    allowed_secrets: []               # Aucun secret toléré
+    
+    # Rate Limiting
+    rate_limit: "30/minute"
+    
+    # Liste des scanners actifs
+    allowed_scanners:
+      - PromptInjectionScanner
+      - SecretsScanner
+      - PIIScanner
+      - KeywordsScanner
+      - ToxicityScanner
+      - SecretsLeakageScanner
+      - MaliciousURLsScanner
+      - OutputToxicityScanner
+
+  # =====================================================================
+  # Rôle Guest / Visiteur (Politique restrictive)
+  # =====================================================================
+  guest:
+    # RBAC & Limites de Risque
+    max_allowed_risk: 30.0            # Seuil de blocage très bas (30/100)
+    escalation_threshold: 70.0        # Alerte SOC si score >= 70
+    block_severities:
+      - MEDIUM
+      - HIGH
+      - CRITICAL
+      
+    # Limites d'Attributs (ABAC simple)
+    allowed_llms:
+      - "ollama/mistral:7b"
+    max_prompt_length: 1000
+    max_inference_time_ms: 5000
+    
+    # PII & Secrets Autorisés
+    allowed_pii: []
+    allowed_secrets: []
+    
+    # Rate Limiting
+    rate_limit: "5/minute"
+    
+    # Liste des scanners actifs
+    allowed_scanners:
+      - PromptInjectionScanner
+      - SecretsScanner
+      - PIIScanner
+      - KeywordsScanner
+      - ToxicityScanner
+      - SecretsLeakageScanner
+      - MaliciousURLsScanner
+      - OutputToxicityScanner
+
+  # =====================================================================
+  # Rôle Guest Externe (Sous-traitants, partenaires)
+  # =====================================================================
+  guest_externe:
+    # RBAC & Limites de Risque
+    max_allowed_risk: 20.0            # Très restrictif (20/100)
+    escalation_threshold: 60.0
+    block_severities:
+      - LOW
+      - MEDIUM
+      - HIGH
+      - CRITICAL
+      
+    # Limites d'Attributs (ABAC simple)
+    allowed_llms:
+      - "ollama/mistral:7b"
+    max_prompt_length: 500
+    max_inference_time_ms: 3000
+    
+    # PII & Secrets Autorisés
+    allowed_pii: []
+    allowed_secrets: []
+    
+    # Rate Limiting
+    rate_limit: "2/minute"
+    
+    # Liste des scanners actifs
+    allowed_scanners:
+      - PromptInjectionScanner
+      - SecretsScanner
+      - PIIScanner
+      - KeywordsScanner
+      - ToxicityScanner
+      - SecretsLeakageScanner
+      - MaliciousURLsScanner
+      - OutputToxicityScanner

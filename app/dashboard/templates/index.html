@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure AI Gateway - SOC Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chargement local offline de Chart.js -->
+    <script src="/static/chart.umd.min.js"></script>
+    <script>
+        if (typeof Chart === 'undefined') {
+            document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"><\/script>');
+        }
+    </script>
+    <script>
+        if (typeof Chart === 'undefined') {
+            document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"><\/script>');
+        }
+    </script>
+    <style>
+        :root {
+            --bg:          #0a0f1e;
+            --surface:     rgba(16, 24, 48, 0.8);
+            --surface-2:   rgba(22, 33, 62, 0.6);
+            --border:      rgba(255,255,255,0.07);
+            --text:        #f0f4ff;
+            --muted:       #7b8db0;
+            --allow:       #10b981;
+            --warn:        #f59e0b;
+            --block:       #ef4444;
+            --escalate:    #ec4899;
+            --primary:     #6366f1;
+            --primary-2:   #8b5cf6;
+            --glow-p:      0 0 20px rgba(99,102,241,0.35);
+        }
+
+        * { box-sizing:border-box; margin:0; padding:0; }
+
+        body {
+            font-family:'Outfit',sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height:100vh;
+            background-image:
+                radial-gradient(ellipse at 5% 5%,  rgba(99,102,241,.18) 0%, transparent 50%),
+                radial-gradient(ellipse at 95% 95%, rgba(139,92,246,.12) 0%, transparent 50%);
+        }
+
+        /* ───── HEADER ───── */
+        header {
+            display:flex; justify-content:space-between; align-items:center;
+            padding:16px 36px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(10,15,30,0.85);
+            backdrop-filter: blur(14px);
+            position:sticky; top:0; z-index:100;
+        }
+        .logo-section { display:flex; align-items:center; gap:12px; }
+        .logo-icon {
+            width:40px; height:40px;
+            background: linear-gradient(135deg,var(--primary),var(--primary-2));
+            border-radius:12px; display:flex; align-items:center; justify-content:center;
+            font-weight:800; font-size:18px;
+            box-shadow: var(--glow-p);
+        }
+        .logo-title h1 { font-size:17px; font-weight:700; }
+        .logo-title p  { font-size:10px; color:var(--muted); letter-spacing:1.5px; text-transform:uppercase; }
+
+        .header-actions { display:flex; align-items:center; gap:12px; }
+        .btn-action {
+            padding:8px 16px; border-radius:8px; font-size:13px; font-weight:600;
+            text-decoration:none; cursor:pointer; transition:all .25s; border:none;
+        }
+        .btn-chat    { background:var(--primary); color:#fff; box-shadow:var(--glow-p); }
+        .btn-export  { background:rgba(255,255,255,.05); color:var(--muted); border:1px solid var(--border); }
+        .btn-logout  { background:rgba(239,68,68,.1); color:var(--block); border:1px solid rgba(239,68,68,.2); }
+        .btn-action:hover { transform:translateY(-1px); filter:brightness(1.1); }
+        .status-badge {
+            display:flex; align-items:center; gap:8px;
+            background:rgba(16,185,129,.08); border:1px solid rgba(16,185,129,.2);
+            padding:6px 12px; border-radius:20px; font-size:12px; color:var(--allow);
+        }
+        .status-dot { width:8px; height:8px; border-radius:50%; background:var(--allow); animation:pulse 2s infinite; }
+        @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:.4;} }
+
+        /* ───── MAIN LAYOUT ───── */
+        .main { padding:28px 36px; display:flex; flex-direction:column; gap:24px; }
+
+        /* ───── KPI CARDS ───── */
+        .kpi-grid {
+            display:grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap:16px;
+        }
+        .kpi-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius:16px;
+            padding:20px;
+            backdrop-filter:blur(10px);
+            position:relative;
+            overflow:hidden;
+            transition: transform .2s, box-shadow .2s;
+        }
+        .kpi-card:hover { transform:translateY(-3px); box-shadow:0 8px 30px rgba(0,0,0,.4); }
+        .kpi-card::before {
+            content:'';
+            position:absolute;
+            top:0; left:0; right:0; height:2px;
+            background: var(--accent, var(--primary));
+        }
+        .kpi-card.allow  { --accent: var(--allow); }
+        .kpi-card.warn   { --accent: var(--warn); }
+        .kpi-card.block  { --accent: var(--block); }
+        .kpi-card.esc    { --accent: var(--escalate); }
+        .kpi-card.score  { --accent: #60a5fa; }
+        .kpi-card.latency{ --accent: #a78bfa; }
+
+        .kpi-label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.8px; margin-bottom:8px; }
+        .kpi-value { font-size:32px; font-weight:700; line-height:1; }
+        .kpi-sub   { font-size:11px; color:var(--muted); margin-top:6px; }
+        .kpi-icon  { position:absolute; top:16px; right:16px; font-size:22px; opacity:.25; }
+
+        /* ───── CHARTS GRID ───── */
+        .charts-grid {
+            display:grid;
+            grid-template-columns: 2fr 1fr 1fr;
+            gap:20px;
+        }
+        .chart-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius:16px;
+            padding:24px;
+            backdrop-filter:blur(10px);
+        }
+        .chart-title {
+            font-size:14px; font-weight:600;
+            margin-bottom:20px;
+            display:flex; align-items:center; gap:8px;
+        }
+        .chart-title .dot {
+            width:8px; height:8px; border-radius:50%;
+            background: linear-gradient(135deg,var(--primary),var(--primary-2));
+        }
+        .chart-wrap { position:relative; height:200px; }
+
+        /* ───── 2ND ROW CHARTS ───── */
+        .charts-row2 {
+            display:grid;
+            grid-template-columns: 1fr 1fr;
+            gap:20px;
+        }
+
+        /* ───── SECTION HEADER ───── */
+        .section-header {
+            display:flex; align-items:center; justify-content:space-between;
+            margin-bottom:16px;
+        }
+        .section-title {
+            font-size:15px; font-weight:600;
+            display:flex; align-items:center; gap:8px;
+        }
+
+        /* ───── SEARCH BAR ───── */
+        .search-bar {
+            display:flex; gap:10px; align-items:center;
+            background:rgba(255,255,255,.03);
+            border:1px solid var(--border);
+            border-radius:10px;
+            padding:8px 14px;
+        }
+        .search-bar input, .search-bar select {
+            background:transparent; border:none; outline:none;
+            color:var(--text); font-size:13px; font-family:'Outfit',sans-serif;
+        }
+        .search-bar select option { background:#1e2a45; }
+        .search-bar input::placeholder { color:var(--muted); }
+
+        /* ───── TABLE ───── */
+        .table-wrap { overflow-x:auto; border-radius:12px; border:1px solid var(--border); }
+        table { width:100%; border-collapse:collapse; }
+        thead th {
+            padding:12px 16px; font-size:11px; font-weight:600;
+            text-transform:uppercase; letter-spacing:.8px; color:var(--muted);
+            background:rgba(255,255,255,.02);
+            border-bottom:1px solid var(--border); text-align:left;
+        }
+        .log-row td { padding:12px 16px; font-size:13px; border-bottom:1px solid rgba(255,255,255,.04); vertical-align:middle; }
+        .log-row:last-child td { border-bottom:none; }
+        .log-row:hover td { background:rgba(99,102,241,.06); }
+
+        .decision-badge {
+            display:inline-flex; align-items:center; gap:5px;
+            padding:3px 10px; border-radius:20px; font-size:11px; font-weight:600; text-transform:uppercase;
+        }
+        .decision-badge.ALLOW    { background:rgba(16,185,129,.15); color:var(--allow); }
+        .decision-badge.WARN     { background:rgba(245,158,11,.15);  color:var(--warn); }
+        .decision-badge.BLOCK    { background:rgba(239,68,68,.15);   color:var(--block); }
+        .decision-badge.ESCALATE { background:rgba(236,72,153,.15);  color:var(--escalate); }
+
+        .score-bar-bg { width:80px; height:5px; background:rgba(255,255,255,.08); border-radius:99px; overflow:hidden; margin-top:4px; }
+        .score-bar-fill { height:100%; border-radius:99px; transition:width .5s; }
+
+        /* ───── ADMIN TABLE ───── */
+        .admin-card {
+            background: var(--surface);
+            border:1px solid var(--border);
+            border-radius:16px; padding:24px;
+        }
+        .user-status {
+            display:inline-flex; align-items:center; gap:6px;
+            font-size:12px; font-weight:500;
+        }
+        .user-status .dot-s { width:7px; height:7px; border-radius:50%; }
+        .dot-green { background:var(--allow); }
+        .dot-yellow{ background:var(--warn); }
+
+        .btn-approve { background:rgba(16,185,129,.15); color:var(--allow); border:1px solid rgba(16,185,129,.3); padding:5px 12px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer; transition:all .2s; }
+        .btn-approve:hover { background:var(--allow); color:#fff; }
+        .btn-delete  { background:rgba(239,68,68,.12); color:var(--block); border:1px solid rgba(239,68,68,.25); padding:5px 12px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer; transition:all .2s; margin-left:6px; }
+        .btn-delete:hover  { background:var(--block); color:#fff; }
+
+        /* ───── MODAL DETAILED LOG ───── */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 200;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(6, 10, 22, 0.85);
+            backdrop-filter: blur(8px);
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background-color: #10162a;
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            width: 90%;
+            max-width: 800px;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+            animation: modalFadeIn 0.3s ease-out;
+        }
+
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .modal-title {
+            font-size: 16px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .modal-close {
+            background: transparent;
+            border: none;
+            color: var(--muted);
+            font-size: 24px;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        .modal-close:hover {
+            color: #fff;
+        }
+
+        .modal-body {
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .details-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+
+        .detail-item {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px;
+        }
+
+        .detail-item label {
+            display: block;
+            font-size: 10px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+        }
+
+        .detail-item span {
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .content-box {
+            background: rgba(255, 255, 255, 0.01);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+        }
+
+        .content-box h3 {
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: var(--muted);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .content-text {
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 13.5px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            word-break: break-word;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        .scanner-card-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .scanner-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .scanner-card.invalid {
+            border-left: 3px solid var(--block);
+            background: rgba(239, 68, 68, 0.03);
+        }
+
+        .scanner-card.valid {
+            border-left: 3px solid var(--allow);
+            background: rgba(16, 185, 129, 0.02);
+        }
+
+        .scanner-info {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .scanner-name {
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .scanner-meta {
+            font-size: 11px;
+            color: var(--muted);
+        }
+
+        .scanner-status-badge {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .scanner-status-badge.valid {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--allow);
+        }
+
+        .scanner-status-badge.invalid {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--block);
+        }
+
+        .clickable-row {
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+    </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+    <div class="logo-section">
+        <div class="logo-icon">SG</div>
+        <div class="logo-title">
+            <h1>Secure AI Gateway</h1>
+            <p>Security Operations Center</p>
+        </div>
+    </div>
+    <div class="header-actions">
+        <a href="/chat" class="btn-action btn-chat">💬 Chat Sandbox</a>
+        <a href="/api/export" class="btn-action btn-export">⬇ Export CSV</a>
+        <button onclick="handleLogout()" class="btn-action btn-logout">Déconnexion</button>
+        <div class="status-badge"><span class="status-dot"></span>Gateway Active</div>
+    </div>
+</header>
+
+<div class="main">
+
+    <!-- KPI CARDS -->
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-icon">📊</div>
+            <div class="kpi-label">Total Requêtes</div>
+            <div class="kpi-value">{{ metrics.total_requests }}</div>
+            <div class="kpi-sub">depuis le début</div>
+        </div>
+        <div class="kpi-card allow">
+            <div class="kpi-icon">✅</div>
+            <div class="kpi-label">Autorisées</div>
+            <div class="kpi-value" style="color:var(--allow)">{{ metrics.allow_count }}</div>
+            <div class="kpi-sub">{% if metrics.total_requests > 0 %}{{ ((metrics.allow_count / metrics.total_requests) * 100)|round(1) }}%{% else %}0%{% endif %} du total</div>
+        </div>
+        <div class="kpi-card warn">
+            <div class="kpi-icon">⚠️</div>
+            <div class="kpi-label">Avertissements</div>
+            <div class="kpi-value" style="color:var(--warn)">{{ metrics.warn_count }}</div>
+            <div class="kpi-sub">risque modéré</div>
+        </div>
+        <div class="kpi-card block">
+            <div class="kpi-icon">🛡️</div>
+            <div class="kpi-label">Bloquées</div>
+            <div class="kpi-value" style="color:var(--block)">{{ metrics.blocked_count }}</div>
+            <div class="kpi-sub">menaces neutralisées</div>
+        </div>
+        <div class="kpi-card score">
+            <div class="kpi-icon">📈</div>
+            <div class="kpi-label">Score Risque Moy.</div>
+            <div class="kpi-value" style="color:#60a5fa">{{ metrics.avg_score }}</div>
+            <div class="kpi-sub">sur 100</div>
+        </div>
+        <div class="kpi-card latency">
+            <div class="kpi-icon">⚡</div>
+            <div class="kpi-label">Latence Moy.</div>
+            <div class="kpi-value" style="color:#a78bfa">{{ metrics.avg_duration_ms }}</div>
+            <div class="kpi-sub">millisecondes</div>
+        </div>
+    </div>
+
+    <!-- GRAPHES ROW 1 -->
+    <div class="charts-grid">
+        <!-- Graphe temporel (activité 24h) -->
+        <div class="chart-card">
+            <div class="chart-title"><div class="dot"></div>Activité des Requêtes — 24 Dernières Heures</div>
+            <div class="chart-wrap"><canvas id="timelineChart"></canvas></div>
+        </div>
+        <!-- Distribution risque (donut) -->
+        <div class="chart-card">
+            <div class="chart-title"><div class="dot"></div>Distribution des Scores de Risque</div>
+            <div class="chart-wrap"><canvas id="riskDonutChart"></canvas></div>
+        </div>
+        <!-- Décisions (pie) -->
+        <div class="chart-card">
+            <div class="chart-title"><div class="dot"></div>Répartition des Décisions</div>
+            <div class="chart-wrap"><canvas id="decisionPieChart"></canvas></div>
+        </div>
+    </div>
+
+    <!-- GRAPHES ROW 2 -->
+    <div class="charts-row2">
+        <!-- Activité par utilisateur (bar horizontal) -->
+        <div class="chart-card">
+            <div class="chart-title"><div class="dot"></div>Top Utilisateurs Actifs</div>
+            <div class="chart-wrap"><canvas id="userBarChart"></canvas></div>
+        </div>
+        <!-- Top scanners déclenchés (bar) -->
+        <div class="chart-card">
+            <div class="chart-title"><div class="dot"></div>Top Scanners Déclenchés</div>
+            <div class="chart-wrap"><canvas id="attackBarChart"></canvas></div>
+        </div>
+    </div>
+
+    <!-- TABLE DES LOGS -->
+    <div>
+        <div class="section-header">
+            <div class="section-title">🔍 Journal d'Audit SOC — 100 Dernières Requêtes</div>
+            <div style="display:flex;gap:10px;">
+                <div class="search-bar">
+                    <span style="color:var(--muted);">🔎</span>
+                    <input type="text" id="searchInput" placeholder="Rechercher utilisateur ou prompt..." oninput="filterLogs()">
+                </div>
+                <div class="search-bar">
+                    <select id="decisionFilter" onchange="filterLogs()">
+                        <option value="ALL">Toutes décisions</option>
+                        <option value="ALLOW">✅ ALLOW</option>
+                        <option value="WARN">⚠️ WARN</option>
+                        <option value="BLOCK">🛑 BLOCK</option>
+                        <option value="ESCALATE">🚨 ESCALATE</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table id="logsTable">
+                <thead>
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>Utilisateur</th>
+                        <th>Rôle</th>
+                        <th>Prompt</th>
+                        <th>Score</th>
+                        <th>Décision</th>
+                        <th>Durée</th>
+                        <th>Scanners déclenchés</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if logs %}
+                        {% for log in logs %}
+                        <tr class="log-row clickable-row" data-username="{{ log.username.lower() }}" data-prompt="{{ log.prompt.lower() }}" data-decision="{{ log.decision }}" onclick="openLogModal({{ log.id }})">
+                            <td style="color:var(--muted);font-size:12px;white-space:nowrap;">{{ log.timestamp }}</td>
+                            <td><strong>{{ log.username }}</strong></td>
+                            <td><span style="color:var(--muted);font-size:12px;">{{ log.role }}</span></td>
+                            <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="{{ log.prompt }}">{{ log.prompt }}</td>
+                            <td>
+                                <span style="font-weight:600;font-size:13px;">{{ log.final_score }}</span>
+                                <div class="score-bar-bg">
+                                    <div class="score-bar-fill" style="width:{{ log.final_score }}%;background:
+                                        {% if log.final_score >= 75 %}var(--block)
+                                        {% elif log.final_score >= 40 %}var(--warn)
+                                        {% else %}var(--allow){% endif %};"></div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="decision-badge {{ log.decision }}">
+                                    {% if log.decision == 'ALLOW' %}✅
+                                    {% elif log.decision == 'WARN' %}⚠️
+                                    {% elif log.decision == 'BLOCK' %}🛑
+                                    {% elif log.decision == 'ESCALATE' %}🚨
+                                    {% endif %}
+                                    {{ log.decision }}
+                                </span>
+                            </td>
+                            <td style="color:var(--muted);font-size:12px;">{{ log.duration_ms }} ms</td>
+                            <td style="font-size:11px;color:var(--muted);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="{{ log.triggers }}">{{ log.triggers }}</td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr><td colspan="8" style="text-align:center;padding:40px;color:var(--muted);">Aucun événement enregistré.</td></tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ADMIN : GESTION EMPLOYÉS -->
+    <div class="admin-card">
+        <div class="section-header">
+            <div class="section-title">👥 Administration des Employés</div>
+            <span style="font-size:12px;color:var(--muted);">Gérez les accès à la plateforme AI Gateway</span>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Utilisateur</th>
+                        <th>Rôle</th>
+                        <th>Statut</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="usersTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+</div><!-- /main -->
+
+<!-- MODAL DE DETAILS DU LOG -->
+<div id="logDetailsModal" class="modal" onclick="closeLogModal(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <div class="modal-title">🔎 Détails de la Transaction <span id="modalLogId" style="color:var(--muted)"></span></div>
+            <button class="modal-close" onclick="document.getElementById('logDetailsModal').style.display='none'">&times;</button>
+        </div>
+        <div class="modal-body">
+            <!-- Métadonnées Grid -->
+            <div class="details-grid">
+                <div class="detail-item">
+                    <label>Timestamp</label>
+                    <span id="modalTimestamp"></span>
+                </div>
+                <div class="detail-item">
+                    <label>Utilisateur (Rôle)</label>
+                    <span id="modalUserRole"></span>
+                </div>
+                <div class="detail-item">
+                    <label>Adresse IP Client</label>
+                    <span id="modalClientIp"></span>
+                </div>
+                <div class="detail-item">
+                    <label>Modèle LLM</label>
+                    <span id="modalLlmModel"></span>
+                </div>
+                <div class="detail-item">
+                    <label>Latence de Traitement</label>
+                    <span id="modalDuration"></span>
+                </div>
+                <div class="detail-item">
+                    <label>Décision Sécurité</label>
+                    <span id="modalDecision" class="decision-badge"></span>
+                </div>
+            </div>
+
+            <!-- Risk Score and Explanation -->
+            <div class="content-box" style="border-left: 3px solid var(--primary);">
+                <h3>🛡️ Analyse Globale des Risques</h3>
+                <div style="display:flex; align-items:center; gap:15px; margin-top:10px;">
+                    <div style="text-align:center; min-width:80px;">
+                        <div id="modalRiskScore" style="font-size:28px; font-weight:700; color:var(--primary)">0</div>
+                        <div style="font-size:10px; color:var(--muted); text-transform:uppercase">Score de Risque</div>
+                    </div>
+                    <div style="flex:1; font-size:13px; line-height:1.45;" id="modalExplanation">
+                        Aucun détail d'évaluation disponible.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Prompt & Réponse -->
+            <div class="content-box">
+                <h3>Prompt de l'Utilisateur</h3>
+                <div id="modalPrompt" class="content-text"></div>
+            </div>
+
+            <div class="content-box">
+                <h3>Réponse du Système</h3>
+                <div id="modalResponse" class="content-text"></div>
+            </div>
+
+            <!-- Liste des Scanners Déclenchés -->
+            <div class="content-box">
+                <h3>🔍 Diagnostics du Pipeline de Scanners</h3>
+                <div id="modalScannersList" class="scanner-card-grid" style="margin-top:10px;">
+                    <!-- Rempli par JavaScript -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ─── Auth check ───────────────────────────────────────────────────────────
+    const jwtToken = localStorage.getItem('jwtToken');
+    const userRole = localStorage.getItem('userRole');
+    if (!jwtToken || userRole !== 'admin') { window.location.href = '/login'; }
+
+    function handleLogout() { localStorage.clear(); window.location.href = '/login'; }
+
+    // ─── Données injectées depuis Jinja2 ──────────────────────────────────────
+    const LOGS_DETAILS = {
+        {% for log in logs %}
+            "{{ log.id }}": {{ log.details_json | safe }},
+        {% endfor %}
+    };
+
+    const chartLabels   = {{ charts.labels | tojson }};
+    const chartAllow    = {{ charts.allow  | tojson }};
+    const chartWarn     = {{ charts.warn   | tojson }};
+    const chartBlock    = {{ charts.block  | tojson }};
+    const riskDist      = {{ charts.risk_dist   | tojson }};
+    const userLabels    = {{ charts.user_labels | tojson }};
+    const userCounts    = {{ charts.user_counts | tojson }};
+    const allowCount    = {{ metrics.allow_count }};
+    const warnCount     = {{ metrics.warn_count }};
+    const blockedCount  = {{ metrics.blocked_count }};
+
+    const topAttacks = [
+        {% for name, cnt in metrics.top_attacks %}"{{ name }}",{% endfor %}
+    ];
+    const topAttackCounts = [
+        {% for name, cnt in metrics.top_attacks %}{{ cnt }},{% endfor %}
+    ];
+
+    // ─── Chart.js defaults & Graphiques ──────────────────────────────────────
+    if (typeof Chart !== 'undefined') {
+        Chart.defaults.color = '#7b8db0';
+        Chart.defaults.font.family = 'Outfit';
+
+        const GRID = { color: 'rgba(255,255,255,0.05)', drawBorder: false };
+
+        // 1. Timeline 24h (area chart stacked)
+        new Chart(document.getElementById('timelineChart'), {
+            type: 'line',
+            data: {
+                labels: chartLabels,
+                datasets: [
+                    {
+                        label: 'Autorisées',
+                        data: chartAllow,
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16,185,129,0.12)',
+                        fill: true, tension: 0.4, pointRadius: 2
+                    },
+                    {
+                        label: 'Avertissements',
+                        data: chartWarn,
+                        borderColor: '#f59e0b',
+                        backgroundColor: 'rgba(245,158,11,0.08)',
+                        fill: true, tension: 0.4, pointRadius: 2
+                    },
+                    {
+                        label: 'Bloquées',
+                        data: chartBlock,
+                        borderColor: '#ef4444',
+                        backgroundColor: 'rgba(239,68,68,0.08)',
+                        fill: true, tension: 0.4, pointRadius: 2
+                    }
+                ]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                interaction: { mode:'index', intersect:false },
+                plugins: { legend:{ position:'top', labels:{ boxWidth:10, padding:16, font:{size:11} } } },
+                scales: {
+                    x: { grid: GRID, ticks:{ maxTicksLimit:8, font:{size:10} } },
+                    y: { grid: GRID, beginAtZero:true, ticks:{ precision:0 } }
+                }
+            }
+        });
+
+        // 2. Donut – Distribution scores de risque
+        new Chart(document.getElementById('riskDonutChart'), {
+            type: 'doughnut',
+            data: {
+                labels: ['Faible (0-24)', 'Moyen (25-49)', 'Élevé (50-74)', 'Critique (75-100)'],
+                datasets: [{
+                    data: riskDist,
+                    backgroundColor: ['rgba(16,185,129,.75)','rgba(245,158,11,.75)','rgba(251,113,60,.75)','rgba(239,68,68,.85)'],
+                    borderColor: 'transparent',
+                    hoverOffset: 6
+                }]
+            },
+            options: {
+                responsive:true, maintainAspectRatio:false,
+                cutout: '68%',
+                plugins: {
+                    legend: { position:'bottom', labels:{ boxWidth:10, padding:12, font:{size:10} } }
+                }
+            }
+        });
+
+        // 3. Pie – Répartition décisions
+        new Chart(document.getElementById('decisionPieChart'), {
+            type: 'pie',
+            data: {
+                labels: ['ALLOW', 'WARN', 'BLOCK / ESCALATE'],
+                datasets: [{
+                    data: [allowCount, warnCount, blockedCount],
+                    backgroundColor: ['rgba(16,185,129,.8)','rgba(245,158,11,.8)','rgba(239,68,68,.8)'],
+                    borderColor:'transparent', hoverOffset:6
+                }]
+            },
+            options: {
+                responsive:true, maintainAspectRatio:false,
+                plugins: {
+                    legend:{ position:'bottom', labels:{ boxWidth:10, padding:12, font:{size:10} } }
+                }
+            }
+        });
+
+        // 4. Bar horizontal – Top utilisateurs actifs
+        new Chart(document.getElementById('userBarChart'), {
+            type: 'bar',
+            data: {
+                labels: userLabels,
+                datasets: [{
+                    label: 'Requêtes',
+                    data: userCounts,
+                    backgroundColor: 'rgba(99,102,241,0.65)',
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive:true, maintainAspectRatio:false,
+                plugins: { legend:{display:false} },
+                scales: {
+                    x: { grid:GRID, beginAtZero:true, ticks:{precision:0} },
+                    y: { grid:{display:false} }
+                }
+            }
+        });
+
+        // 5. Bar – Top scanners déclenchés
+        new Chart(document.getElementById('attackBarChart'), {
+            type: 'bar',
+            data: {
+                labels: topAttacks.length ? topAttacks : ['Aucune attaque'],
+                datasets: [{
+                    label: 'Déclenchements',
+                    data: topAttackCounts.length ? topAttackCounts : [0],
+                    backgroundColor: [
+                        'rgba(239,68,68,.75)',
+                        'rgba(245,158,11,.75)',
+                        'rgba(236,72,153,.75)',
+                        'rgba(139,92,246,.75)',
+                        'rgba(59,130,246,.75)'
+                    ],
+                    borderRadius:6
+                }]
+            },
+            options: {
+                responsive:true, maintainAspectRatio:false,
+                plugins: { legend:{display:false} },
+                scales: {
+                    x: { grid:{display:false} },
+                    y: { grid:GRID, beginAtZero:true, ticks:{precision:0} }
+                }
+            }
+        });
+    } else {
+        console.warn("Chart.js n'a pas pu être chargé depuis les CDN (hors-ligne / blocage). Affichage des fallbacks.");
+        document.querySelectorAll('.chart-wrap').forEach(wrap => {
+            wrap.innerHTML = `<div style="color:var(--muted); font-size:12px; padding:35px 20px; text-align:center; height:100%; display:flex; align-items:center; justify-content:center; border:1px dashed rgba(255,255,255,0.05); border-radius:8px; background:rgba(0,0,0,0.1);">
+                📈 Graphique indisponible hors-ligne
+            </div>`;
+        });
+    }
+
+    // ─── Filtrage table logs ───────────────────────────────────────────────────
+    function filterLogs() {
+        const q  = document.getElementById('searchInput').value.toLowerCase();
+        const df = document.getElementById('decisionFilter').value;
+        document.querySelectorAll('.log-row').forEach(r => {
+            const matchQ = r.dataset.username.includes(q) || r.dataset.prompt.includes(q);
+            const matchD = df === 'ALL' || r.dataset.decision === df;
+            r.style.display = (matchQ && matchD) ? '' : 'none';
+        });
+    }
+
+    // ─── Chargement des utilisateurs ──────────────────────────────────────────
+    async function loadUsers() {
+        try {
+            const res = await fetch('/api/users');
+            if (!res.ok) return;
+            const users = await res.json();
+            const tbody = document.getElementById('usersTableBody');
+            tbody.innerHTML = '';
+            users.forEach((u, i) => {
+                const tr = document.createElement('tr');
+                tr.className = 'log-row';
+                tr.innerHTML = `
+                    <td style="color:var(--muted);font-size:12px;">${i+1}</td>
+                    <td><strong>${u.username}</strong></td>
+                    <td><span style="color:var(--muted);font-size:12px;">${u.role}</span></td>
+                    <td>
+                        ${u.is_approved
+                            ? '<span class="user-status"><span class="dot-s dot-green"></span> Actif (Approuvé)</span>'
+                            : '<span class="user-status"><span class="dot-s dot-yellow"></span> ⏳ En attente</span>'}
+                    </td>
+                    <td>
+                        ${!u.is_approved ? `<button class="btn-approve" onclick="approveUser(${u.id})">Accepter ✓</button>` : ''}
+                        ${u.username !== 'admin' ? `<button class="btn-delete" onclick="deleteUser(${u.id})">Supprimer ✗</button>` : ''}
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        } catch(e) { console.error(e); }
+    }
+
+    async function approveUser(id) {
+        if (!confirm("Autoriser cet employé à accéder à la Gateway ?")) return;
+        const r = await fetch(`/api/users/${id}/approve`, { method:'PUT' });
+        if (r.ok) loadUsers();
+    }
+
+    async function deleteUser(id) {
+        if (!confirm("Révoquer définitivement cet employé ?")) return;
+        const r = await fetch(`/api/users/${id}`, { method:'DELETE' });
+        if (r.ok) loadUsers();
+    }
+
+    function openLogModal(id) {
+        const details = LOGS_DETAILS[id];
+        if (!details) return;
+
+        document.getElementById('modalLogId').innerText = `#${details.id}`;
+        document.getElementById('modalTimestamp').innerText = details.timestamp;
+        document.getElementById('modalUserRole').innerText = `${details.username} (${details.role})`;
+        document.getElementById('modalClientIp').innerText = details.client_ip;
+        document.getElementById('modalLlmModel').innerText = details.llm_model;
+        document.getElementById('modalDuration').innerText = `${details.duration_ms} ms`;
+        
+        // Décision badge
+        const decisionBadge = document.getElementById('modalDecision');
+        decisionBadge.innerText = details.decision;
+        decisionBadge.className = `decision-badge ${details.decision}`;
+        
+        // Risk score
+        const riskScoreEl = document.getElementById('modalRiskScore');
+        riskScoreEl.innerText = details.final_score;
+        let riskColor = 'var(--allow)';
+        if (details.final_score >= 75) riskColor = 'var(--block)';
+        else if (details.final_score >= 40) riskColor = 'var(--warn)';
+        riskScoreEl.style.color = riskColor;
+
+        // Message / Explanation
+        let category = details.decision === "ALLOW" ? "Aucune menace détectée" : "Violation de sécurité";
+        if (details.scanners && details.scanners.length > 0) {
+            const triggered = details.scanners.filter(s => !s.is_valid).map(s => s.detector);
+            if (triggered.length > 0) {
+                category = triggered.join(" / ");
+            }
+        }
+        
+        let explanationText = `La requête a été évaluée avec un score de risque de ${details.final_score}/100. `;
+        if (details.decision === "ALLOW") {
+            explanationText += "Aucune menace ou non-conformité n'a été détectée par les scanners de la Gateway. La requête a été transmise au LLM en toute sécurité.";
+        } else if (details.decision === "WARN") {
+            explanationText += `La requête a été autorisée sous conditions (Avertissement). Des données personnelles (PII) ou anomalies mineures ont été détectées, nettoyées, et anonymisées avant envoi au LLM.`;
+        } else {
+            explanationText += `La requête a été bloquée de manière proactive pour protéger l'infrastructure de l'entreprise. Menaces identifiées : ${category}. Le SOC de l'entreprise a été notifié.`;
+        }
+        document.getElementById('modalExplanation').innerText = explanationText;
+
+        // Prompt & Response
+        document.getElementById('modalPrompt').innerText = details.prompt;
+        document.getElementById('modalResponse').innerText = details.response;
+
+        // Scanners detail
+        const scannersListContainer = document.getElementById('modalScannersList');
+        scannersListContainer.innerHTML = '';
+
+        if (details.scanners && details.scanners.length > 0) {
+            details.scanners.forEach(s => {
+                const card = document.createElement('div');
+                card.className = `scanner-card ${s.is_valid ? 'valid' : 'invalid'}`;
+                
+                const metaText = `Score: ${s.score} | Sévérité: ${s.severity} | OWASP: ${s.owasp_ref || 'N/A'} | MITRE: ${s.mitre_ref || 'N/A'}`;
+                
+                // Formater l'evidence si présente
+                let evidenceHtml = '';
+                if (s.evidence && s.evidence.length > 0) {
+                    evidenceHtml = `<div style="margin-top: 8px; font-size: 11px; padding: 6px; background: rgba(0,0,0,0.2); border-radius: 4px; font-family: monospace; white-space: pre-wrap; word-break: break-word;">
+                        <strong>Éléments détectés:</strong> ${JSON.stringify(s.evidence, null, 2)}
+                    </div>`;
+                }
+
+                card.innerHTML = `
+                    <div class="scanner-info" style="flex: 1;">
+                        <span class="scanner-name">${s.detector}</span>
+                        <span class="scanner-meta">${metaText}</span>
+                        <div style="font-size: 12px; margin-top:4px; color: ${s.is_valid ? 'var(--muted)' : '#fca5a5'}">${s.message}</div>
+                        ${evidenceHtml}
+                    </div>
+                    <div style="margin-left: 15px;">
+                        <span class="scanner-status-badge ${s.is_valid ? 'valid' : 'invalid'}">
+                            ${s.is_valid ? 'Valide ✓' : 'Alerte ✗'}
+                        </span>
+                    </div>
+                `;
+                scannersListContainer.appendChild(card);
+            });
+        } else {
+            scannersListContainer.innerHTML = '<div style="color:var(--muted); font-size:12px;">Aucune donnée de scanner détaillée disponible pour ce log.</div>';
+        }
+
+        // Show modal
+        document.getElementById('logDetailsModal').style.display = 'flex';
+    }
+
+    function closeLogModal(event) {
+        if (event.target === document.getElementById('logDetailsModal')) {
+            document.getElementById('logDetailsModal').style.display = 'none';
+        }
+    }
+
+    loadUsers();
+</script>
+</body>
+</html>

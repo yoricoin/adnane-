@@ -1,0 +1,23 @@
+# Exclusions Git pour la Secure AI Gateway
+
+# Environnement virtuel local
+venv/
+.venv/
+env/
+
+# Fichiers de cache Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Base de données locale (Traces d'audit locales)
+gateway_audit.db
+
+# Journaux de sécurité locaux
+logs/
+*.log
+
+# Variables d'environnement sensibles
+.env
