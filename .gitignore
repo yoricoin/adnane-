@@ -12,8 +12,15 @@ __pycache__/
 *.pyd
 .pytest_cache/
 
-# Base de données locale (Traces d'audit locales)
+# Bases de données locales (Traces d'audit et données sensibles)
 gateway_audit.db
+gateway_audit.db.old
+gateway.db
+gateway.db.old
+*.db
+*.db.old
+*.sqlite
+*.sqlite3
 
 # Journaux de sécurité locaux
 logs/
@@ -21,3 +28,15 @@ logs/
 
 # Variables d'environnement sensibles
 .env
+
+# Fichiers de spécifications internes / informations confidentielles
+logininfo.txt
+message.txt
+message2.0.txt
+CLAUDE.MD
+
+# Fichiers de travail temporaires
+scratch/
+todo.md
+auth.py
+main.py

@@ -69,8 +69,10 @@ class Settings:
     # Sécurité JWT & Authentification
     # =====================================================================
     JWT_SECRET_KEY: str = os.getenv(
-        "JWT_SECRET_KEY", 
-        "PFE_SSI_MASTER_SECURE_GATEWAY_SUPER_SECRET_KEY_2026_GEN_AI"
+        "JWT_SECRET_KEY",
+        # ⚠️ À remplacer impérativement en production via la variable d'env JWT_SECRET_KEY
+        # Générer avec : python -c "import secrets; print(secrets.token_hex(64))"
+        "changeme_generate_a_strong_secret_key_via_env_var"
     )
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = int(
